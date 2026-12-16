@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Input.Raw;
 using Avalonia.Themes.Fluent;
 using Avalonia.VisualTree;
@@ -39,6 +40,70 @@ public sealed class EditorInteractionTests
         window.MouseDown(from, MouseButton.Left);
         foreach (var point in points) window.MouseMove(point, RawInputModifiers.LeftMouseButton);
         window.MouseUp(points[^1], MouseButton.Left);
+    }
+
+    [AvaloniaFact]
+    public async Task Ctrl_C_copies_a_fresh_capture_without_a_click_or_selection()
+    {
+        var editor = new EditorWindow(Image(), () => { }, () => { });
+        editor.Show();
+        try
+        {
+            await editor.Clipboard!.ClearAsync();
+            editor.KeyPressQwerty(PhysicalKey.C, RawInputModifiers.Control);
+            editor.KeyReleaseQwerty(PhysicalKey.C, RawInputModifiers.Control);
+            using var image = await editor.Clipboard.TryGetBitmapAsync();
+            Assert.Equal(new PixelSize(300, 200), image!.PixelSize);
+        }
+        finally { editor.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Copy_button_includes_annotations_at_original_resolution()
+    {
+        var editor = new EditorWindow(Image(), () => { }, () => { });
+        editor.Show();
+        try
+        {
+            await editor.Clipboard!.ClearAsync();
+            var surface = editor.GetVisualDescendants().OfType<AnnotationSurface>().Single();
+            surface.Tool = AnnotationKind.Rectangle;
+            surface.Zoom = 2;
+            editor.UpdateLayout();
+            Drag(editor, surface.TranslatePoint(new Point(40, 60), editor)!.Value,
+                surface.TranslatePoint(new Point(160, 140), editor)!.Value);
+
+            var button = editor.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Copy image"));
+            var point = button.TranslatePoint(new Point(10, 10), editor)!.Value;
+            editor.MouseDown(point, MouseButton.Left);
+            editor.MouseUp(point, MouseButton.Left);
+
+            using var image = await editor.Clipboard.TryGetBitmapAsync();
+            using var stream = new MemoryStream();
+            image!.Save(stream);
+            using var pixels = SKBitmap.Decode(stream.ToArray());
+            Assert.Equal(300, pixels.Width);
+            Assert.Equal(200, pixels.Height);
+            Assert.Equal(new SKColor(surface.Ink), pixels.GetPixel(20, 40));
+        }
+        finally { editor.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Ctrl_C_preserves_selected_annotation_text()
+    {
+        var editor = new EditorWindow(Image(), () => { }, () => { });
+        editor.Show();
+        try
+        {
+            var text = editor.GetVisualDescendants().OfType<TextBox>().Single(t => t.Watermark == "Annotation text");
+            text.Focus();
+            text.SelectAll();
+            editor.KeyPressQwerty(PhysicalKey.C, RawInputModifiers.Control);
+            editor.KeyReleaseQwerty(PhysicalKey.C, RawInputModifiers.Control);
+            Assert.Equal("Text", await editor.Clipboard!.TryGetTextAsync());
+        }
+        finally { editor.Close(); }
     }
 
     [AvaloniaFact]

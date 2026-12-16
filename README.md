@@ -51,7 +51,8 @@ The published app includes .NET and its native dependencies; users do not need t
 2. Drag across the area to capture. Release to open the editor, or press **Escape** or right-click to cancel.
 3. Choose a tool from the left toolbar and draw on the screenshot.
 4. Switch to **Select / move** to reposition annotations. Drag the blue bottom-right handle to resize a selected annotation. Edit selected text in the left panel.
-5. Press **Ctrl+S** to save a PNG, or drag **Drag image** into a folder or an app that accepts files.
+5. Press **Ctrl+C** or click **Copy image** to copy the full screenshot with annotations. No selection is needed. Switch apps with **Alt+Tab** and paste with **Ctrl+V**.
+6. Press **Ctrl+S** to save a PNG, or drag **Drag image** into a folder or an app that accepts files.
 
 Hold **Shift** while drawing rectangles or ellipses to make squares or circles.
 
@@ -64,6 +65,7 @@ Hold **Shift** while drawing rectangles or ellipses to make squares or circles.
 | Escape | Cancel capture or return to selection mode in the editor |
 | V | Select / move tool |
 | Delete | Delete the selected annotation |
+| Ctrl+C | Copy the image, or copy selected text while editing annotation text |
 | Ctrl+Z | Undo |
 | Ctrl+Y or Ctrl+Shift+Z | Redo |
 | Ctrl+S | Save As PNG |
