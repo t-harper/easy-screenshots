@@ -1,9 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using EasyScreenshots.Core;
 
@@ -51,6 +54,9 @@ public sealed class EditorWindow : Window
         actions.Children.Add(ActionButton("New capture", requestCapture));
         actions.Children.Add(ActionButton("Options", requestOptions));
         actions.Children.Add(ActionButton("Save PNG", () => _ = SaveAsync()));
+        var copy = ActionButton("Copy image", () => _ = CopyImageAsync());
+        ToolTip.SetTip(copy, "Copy the full screenshot with annotations (Ctrl+C)");
+        actions.Children.Add(copy);
         var drag = new Border { Background = Brush("#2962C7"), CornerRadius = new CornerRadius(6), Padding = new Thickness(16, 10), Cursor = new Cursor(StandardCursorType.Hand), Child = new TextBlock { Text = "⤴ Drag image", Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center } };
         ToolTip.SetTip(drag, "Drag the annotated PNG into a folder or an app that accepts files.");
         drag.PointerPressed += StartDrag;
@@ -110,6 +116,7 @@ public sealed class EditorWindow : Window
             if (!_syncing && _surface.Selected is { Kind: AnnotationKind.Text } selected && selected.Text != _surface.Text)
                 _surface.UpdateSelected(a => a with { Text = _surface.Text });
         };
+        AddHandler(KeyDownEvent, HandleCopy, RoutingStrategies.Tunnel);
         KeyDown += HandleKey;
         Closed += (_, _) => { _surface.Dispose(); _document.Dispose(); };
         SetTool(null);
@@ -148,6 +155,29 @@ public sealed class EditorWindow : Window
         _syncing = false;
     }
     private void DeleteSelected() { if (_surface.SelectedId is { } id) _document.Remove(id); }
+
+    private void HandleCopy(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.C || e.KeyModifiers != KeyModifiers.Control) return;
+        if (_text.IsKeyboardFocusWithin && _text.SelectionStart != _text.SelectionEnd) return;
+        e.Handled = true;
+        _ = CopyImageAsync();
+    }
+
+    private async Task CopyImageAsync()
+    {
+        try
+        {
+            var clipboard = Clipboard ?? throw new InvalidOperationException("Clipboard unavailable.");
+            using var pixels = ImageRenderer.RenderBitmap(_document);
+            var image = new Bitmap(PixelFormat.Bgra8888, AlphaFormat.Premul, pixels.GetPixels(),
+                new PixelSize(pixels.Width, pixels.Height), new Vector(96, 96), pixels.RowBytes);
+            await clipboard.SetBitmapAsync(image);
+            await clipboard.FlushAsync();
+            _status.Text = "Image copied to clipboard";
+        }
+        catch (Exception ex) { _status.Text = "Copy failed: " + ex.Message; }
+    }
 
     private void HandleKey(object? sender, KeyEventArgs e)
     {
